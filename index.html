@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rathia Editz</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f0f0f;
+      color: white;
+    }
+
+    header {
+      padding: 25px 18px;
+      text-align: center;
+      background: linear-gradient(135deg, #ff0066, #7b00ff);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 32px;
+    }
+
+    header p {
+      margin: 8px 0 0;
+      opacity: 0.9;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .upload-box {
+      background: #1b1b1b;
+      padding: 20px;
+      border-radius: 15px;
+      margin-bottom: 25px;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      padding: 12px;
+      background: #292929;
+      color: white;
+      border-radius: 10px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 15px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #ff0066;
+      color: white;
+      font-size: 17px;
+      font-weight: bold;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+    }
+
+    #status {
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    h2 {
+      margin-top: 30px;
+    }
+
+    video {
+      width: 100%;
+      border-radius: 15px;
+      margin-bottom: 20px;
+      background: black;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>🔥 Rathia Editz</h1>
+  <p>My Short Video Collection</p>
+</header>
+
+<div class="container">
+
+  <div class="upload-box">
+    <h2>Upload Short Video</h2>
+
+    <input
+      type="file"
+      id="videoFile"
+      accept="video/*"
+    >
+
+    <button id="uploadBtn">
+      Upload Video
+    </button>
+
+    <div id="status"></div>
+  </div>
+
+  <h2>🎬 My Shorts</h2>
+
+  <div id="videos"></div>
+
+</div>
+
+<script type="module">
+
+  import { createClient }
+  from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+  const SUPABASE_URL = "YOUR_SUPABASE_URL";
+  const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+  const supabase = createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+  );
+
+  const uploadBtn = document.getElementById("uploadBtn");
+  const videoFile = document.getElementById("videoFile");
+  const status = document.getElementById("status");
+  const videos = document.getElementById("videos");
+
+  uploadBtn.addEventListener("click", async () => {
+
+    const file = videoFile.files[0];
+
+    if (!file) {
+      status.innerText = "Please select a video first.";
+      return;
+    }
+
+    uploadBtn.disabled = true;
+    status.innerText = "Uploading...";
+
+    const fileName =
+      Date.now() + "-" +
+      file.name.replace(/[^a-zA-Z0-9._-]/g, "");
+
+    const { error } = await supabase.storage
+      .from("videos")
+      .upload(fileName, file);
+
+    if (error) {
+      console.error(error);
+      status.innerText = "Upload failed: " + error.message;
+      uploadBtn.disabled = false;
+      return;
+    }
+
+    status.innerText = "✅ Video uploaded successfully!";
+    videoFile.value = "";
+
+    uploadBtn.disabled = false;
+
+    loadVideos();
+  });
+
+  async function loadVideos() {
+
+    videos.innerHTML = "";
+
+    const { data, error } = await supabase.storage
+      .from("videos")
+      .list("", {
+        limit: 100,
+        sortBy: {
+          column: "created_at",
+          order: "desc"
+        }
+      });
+
+    if (error) {
+      videos.innerText = "Unable to load videos.";
+      return;
+    }
+
+    data.forEach(file => {
+
+      if (!file.name) return;
+
+      const { data: urlData } =
+        supabase.storage
+          .from("videos")
+          .getPublicUrl(file.name);
+
+      const video = document.createElement("video");
+
+      video.src = urlData.publicUrl;
+      video.controls = true;
+      video.playsInline = true;
+
+      videos.appendChild(video);
+    });
+  }
+
+  loadVideos();
+
+</script>
+
+</body>
+  </html>
